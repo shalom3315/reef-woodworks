@@ -1,17 +1,18 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
-import { X, ChevronRight, ChevronLeft, Clock, Layers, MessageCircle, ExternalLink } from 'lucide-react'
+import { X, ChevronRight, ChevronLeft, MessageCircle, ExternalLink, Images, LayoutGrid } from 'lucide-react'
 import Link from 'next/link'
 import type { Project } from '@/types'
 import { waLink } from '@/lib/contact'
+import { projectImages } from '@/lib/projectImages'
 
 export default function Gallery({ projects }: { projects?: Project[] }) {
   const data = projects ?? []
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
-  const [filter, setFilter] = useState('הכל')
+    const [filter, setFilter] = useState('הכל')
 
   const ALL_CATEGORIES = ['פרגולות', 'פרגולה הצללה', 'דקים', 'גדרות', 'ריהוט גן', 'פרויקטים מיוחדים']
   const usedCategories = new Set(data.map((p) => p.category))
@@ -19,33 +20,42 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
   const filtered = filter === 'הכל' ? data : data.filter((p) => p.category === filter)
 
   const selected = selectedIdx !== null ? filtered[selectedIdx] : null
+  const photos = selected ? projectImages(selected) : []
+  const n = photos.length
+  // null = every photo of the job side by side; a number = that photo enlarged
+  const [zoom, setZoom] = useState<number | null>(null)
+  const closeBtn = useRef<HTMLButtonElement>(null)
 
-  const close = useCallback(() => setSelectedIdx(null), [])
-  const prev = useCallback(() => {
-    if (selectedIdx === null) return
-    setSelectedIdx((selectedIdx - 1 + filtered.length) % filtered.length)
-  }, [selectedIdx, filtered.length])
-  const next = useCallback(() => {
-    if (selectedIdx === null) return
-    setSelectedIdx((selectedIdx + 1) % filtered.length)
-  }, [selectedIdx, filtered.length])
+  // Several angles -> the card with all of them. One photo -> straight to that photo, large.
+  const open = (i: number) => {
+    setSelectedIdx(i)
+    setZoom(projectImages(filtered[i]).length > 1 ? null : 0)
+  }
+  const close = useCallback(() => { setSelectedIdx(null); setZoom(null) }, [])
+  const prev = useCallback(() => setZoom((z) => (z === null ? z : (z - 1 + n) % n)), [n])
+  const next = useCallback(() => setZoom((z) => (z === null ? z : (z + 1) % n)), [n])
 
   useEffect(() => {
     if (selectedIdx === null) return
+    closeBtn.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape') { if (zoom !== null && n > 1) setZoom(null); else close() }
+      if (zoom === null) return
       if (e.key === 'ArrowLeft') next()   // RTL: left = forward
       if (e.key === 'ArrowRight') prev()  // RTL: right = back
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedIdx, close, prev, next])
+  }, [selectedIdx, zoom, n, close, prev, next])
 
-  // Lock body scroll when lightbox is open
+  // Lock body scroll while the popup is open
   useEffect(() => {
     document.body.style.overflow = selectedIdx !== null ? 'hidden' : ''
     return () => { document.body.style.overflow = '' }
   }, [selectedIdx])
+
+  // Columns so every photo fits on screen at once, no scrolling
+  const cols = n <= 1 ? 'grid-cols-1' : n === 2 || n === 4 ? 'grid-cols-2' : n <= 6 || n === 9 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3 sm:grid-cols-4'
 
   const safeUrl = (url?: string) =>
     url?.startsWith('http') ? url : '/hero.jpg'
@@ -75,7 +85,7 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
           {categories.map((cat) => (
             <button
               key={cat}
-              onClick={() => { setFilter(cat); setSelectedIdx(null) }}
+              onClick={() => { setFilter(cat); setSelectedIdx(null); setZoom(null) }}
               className={`px-5 py-2 rounded-full text-sm font-medium press active:scale-[0.97] ${
                 filter === cat
                   ? 'bg-gold text-charcoal shadow-lg shadow-gold/25'
@@ -109,7 +119,7 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
                 transition={{ duration: 0.3, delay: i * 0.04 }}
                 className="group relative rounded-2xl overflow-hidden cursor-pointer shadow-wood hover:shadow-wood-lg transition-shadow duration-400"
                 style={{ aspectRatio: '4/3' }}
-                onClick={() => setSelectedIdx(i)}
+                onClick={() => open(i)}
               >
                 <Image
                   src={safeUrl(project.image_url)}
@@ -124,6 +134,13 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
                 <div className="absolute top-3 right-3 bg-charcoal/70 backdrop-blur-sm text-cream/85 text-xs px-3 py-1 rounded-full border border-cream/15">
                   {project.category}
                 </div>
+                {/* Photo count, only for jobs shot from more than one angle */}
+                {projectImages(project).length > 1 && (
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-charcoal/70 backdrop-blur-sm text-cream/90 text-xs px-2.5 py-1 rounded-full border border-cream/15 tabular-nums">
+                    <Images size={13} />
+                    {projectImages(project).length} תמונות
+                  </div>
+                )}
                 {/* Title on hover */}
                 <div className="absolute bottom-0 right-0 left-0 p-5 translate-y-2 group-hover:translate-y-0 opacity-0 group-hover:opacity-100 transition-all duration-300">
                   <h3 className="text-cream font-heading text-lg leading-snug">{project.title}</h3>
@@ -135,113 +152,124 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
         </motion.div>
       </div>
 
-      {/* ─── Full-screen Lightbox ─── */}
+      {/* ─── Project popup: every photo of one job at once, fits the screen ─── */}
       <AnimatePresence>
-        {selected && selectedIdx !== null && (
+        {selected && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 bg-black flex flex-col"
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[200] bg-charcoal/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6"
             onClick={close}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-popup-title"
           >
-            {/* Top bar */}
-            <div className="flex-shrink-0 flex items-center justify-between px-5 py-4 bg-black/80">
-              <span className="text-white/50 text-sm tabular-nums">
-                {selectedIdx + 1} / {filtered.length}
-              </span>
-              <span className="text-white font-heading text-base truncate max-w-xs text-center">{selected.title}</span>
-              <button
-                onClick={close}
-                className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center press active:scale-[0.97]"
-              >
-                <X size={20} className="text-white" />
-              </button>
-            </div>
-
-            {/* Image — fills remaining space */}
-            <div className="flex-1 relative min-h-0" onClick={(e) => e.stopPropagation()}>
-              <Image
-                src={safeUrl(selected.image_url)}
-                alt={selected.title}
-                fill
-                className="object-contain"
-                sizes="100vw"
-                priority
-              />
-
-              {/* Prev arrow — right side (RTL) */}
-              {filtered.length > 1 && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); prev() }}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-black/60 hover:bg-black/90 border border-white/20 flex items-center justify-center press active:scale-[0.97]"
-                  aria-label="הקודם"
-                >
-                  <ChevronRight size={30} className="text-white" />
-                </button>
-              )}
-              {/* Next arrow — left side (RTL) */}
-              {filtered.length > 1 && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); next() }}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-black/60 hover:bg-black/90 border border-white/20 flex items-center justify-center press active:scale-[0.97]"
-                  aria-label="הבא"
-                >
-                  <ChevronLeft size={30} className="text-white" />
-                </button>
-              )}
-            </div>
-
-            {/* Bottom info bar */}
-            <div
-              className="bg-charcoal/95 backdrop-blur-sm px-5 py-4 flex items-center gap-6"
+            <motion.div
+              initial={{ opacity: 0, y: 14, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+              className="bg-cream rounded-3xl w-full max-w-6xl h-[94dvh] sm:h-[88dvh] flex flex-col overflow-hidden shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Category + title */}
-              <div className="flex-1 min-w-0">
-                <span className="text-gold text-xs font-semibold tracking-widest uppercase">{selected.category}</span>
-                <h3 className="text-white font-heading text-lg leading-tight mt-0.5 truncate">{selected.title}</h3>
+              {/* Header: what this is + the two actions, always visible */}
+              <div className="flex-shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 border-b border-charcoal/10">
+                <div className="flex-1 min-w-0">
+                  <span className="text-gold-deep text-xs font-semibold tracking-widest">
+                    {selected.category}{n > 1 ? ` · ${n} תמונות` : ''}
+                  </span>
+                  <h3 id="project-popup-title" className="font-heading text-charcoal text-base sm:text-2xl leading-snug line-clamp-2">
+                    {selected.title}
+                  </h3>
+                </div>
+                <a
+                  href={waLink(`שלום אלי, ראיתי את הפרויקט "${selected.title}" באתר ואשמח לקבל הצעת מחיר`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-shrink-0 flex items-center gap-2 bg-[#25D366] hover:bg-[#1ebe5d] text-charcoal text-sm font-semibold px-3 sm:px-4 py-2.5 rounded-xl press active:scale-[0.97]"
+                >
+                  <MessageCircle size={16} />
+                  <span>רוצה כזה</span>
+                </a>
+                <Link
+                  href={`/projects/${selected.slug || selected.id}`}
+                  aria-label="לעמוד הפרויקט"
+                  className="hidden sm:flex flex-shrink-0 items-center gap-2 border border-charcoal/20 hover:border-gold text-charcoal/70 hover:text-gold-deep text-sm font-medium px-4 py-2.5 rounded-xl press active:scale-[0.97]"
+                >
+                  <ExternalLink size={15} />
+                  עמוד הפרויקט
+                </Link>
+                <button
+                  ref={closeBtn}
+                  onClick={close}
+                  aria-label="סגירה"
+                  className="flex-shrink-0 w-11 h-11 rounded-full bg-charcoal/8 hover:bg-charcoal/15 flex items-center justify-center press active:scale-[0.97]"
+                >
+                  <X size={20} className="text-charcoal" />
+                </button>
               </div>
 
-              {/* Meta chips */}
-              <div className="hidden sm:flex items-center gap-5 flex-shrink-0">
-                {selected.material && (
-                  <div className="flex items-center gap-2">
-                    <Layers size={14} className="text-gold flex-shrink-0" />
-                    <span className="text-white/60 text-sm">{selected.material}</span>
+              {/* Body: all photos side by side, or one enlarged */}
+              <div className="flex-1 min-h-0 p-2 sm:p-3">
+                {zoom === null ? (
+                  <div className={`grid ${cols} auto-rows-fr gap-2 sm:gap-3 h-full`}>
+                    {photos.map((u, k) => (
+                      <button
+                        key={u}
+                        onClick={() => setZoom(k)}
+                        aria-label={`הגדלת תמונה ${k + 1} מתוך ${n}`}
+                        className="relative min-h-0 rounded-2xl overflow-hidden bg-charcoal/10 group focus-visible:ring-4 focus-visible:ring-gold"
+                      >
+                        <Image
+                          src={safeUrl(u)}
+                          alt={`${selected.title} – תמונה ${k + 1}`}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                          sizes={n === 1 ? '(max-width: 1200px) 100vw, 1200px' : '(max-width: 640px) 50vw, 400px'}
+                          priority={k < 4}
+                        />
+                      </button>
+                    ))}
                   </div>
-                )}
-                {selected.duration && (
-                  <div className="flex items-center gap-2">
-                    <Clock size={14} className="text-gold flex-shrink-0" />
-                    <span className="text-white/60 text-sm">{selected.duration}</span>
+                ) : (
+                  <div className="relative h-full rounded-2xl overflow-hidden bg-black">
+                    <Image
+                      key={photos[zoom]}
+                      src={safeUrl(photos[zoom])}
+                      alt={`${selected.title} – תמונה ${zoom + 1} מתוך ${n}`}
+                      fill
+                      className="object-contain"
+                      sizes="100vw"
+                      priority
+                    />
+                    {n > 1 && (
+                      <button
+                        onClick={() => setZoom(null)}
+                        className="absolute top-3 right-3 flex items-center gap-2 bg-black/65 hover:bg-black/85 text-white text-sm font-medium px-4 py-2.5 rounded-full press active:scale-[0.97]"
+                      >
+                        <LayoutGrid size={16} />
+                        כל התמונות
+                      </button>
+                    )}
+                    {n > 1 && (
+                      <>
+                        <span className="absolute top-4 left-4 bg-black/65 text-white/90 text-xs px-3 py-1 rounded-full tabular-nums">
+                          {zoom + 1} / {n}
+                        </span>
+                        <button onClick={prev} aria-label="התמונה הקודמת" className="absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-black/60 hover:bg-black/85 border border-white/20 flex items-center justify-center press active:scale-[0.97]">
+                          <ChevronRight size={26} className="text-white" />
+                        </button>
+                        <button onClick={next} aria-label="התמונה הבאה" className="absolute left-3 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-black/60 hover:bg-black/85 border border-white/20 flex items-center justify-center press active:scale-[0.97]">
+                          <ChevronLeft size={26} className="text-white" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
-
-              {/* View full page */}
-              <Link
-                href={`/projects/${selected.slug || selected.id}`}
-                className="flex-shrink-0 flex items-center gap-2 border border-white/20 hover:border-gold text-white/70 hover:text-gold text-sm font-medium px-4 py-2.5 rounded-xl press active:scale-[0.97]"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <ExternalLink size={15} />
-                <span className="hidden sm:inline">עמוד מלא</span>
-              </Link>
-
-              {/* WhatsApp CTA */}
-              <a
-                href={waLink(`שלום אלי, ראיתי את הפרויקט "${selected.title}" באתר ואשמח לקבל הצעת מחיר`)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-shrink-0 flex items-center gap-2 bg-[#25D366] hover:bg-[#1ebe5d] text-charcoal text-sm font-semibold px-4 py-2.5 rounded-xl press active:scale-[0.97]"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MessageCircle size={16} />
-                <span className="hidden sm:inline">רוצה כזה</span>
-              </a>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

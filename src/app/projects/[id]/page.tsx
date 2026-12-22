@@ -9,6 +9,8 @@ import { safeJsonLd } from '@/lib/safeJsonLd'
 import { waLink } from '@/lib/contact'
 import { ChevronRight, Clock, Layers, MessageCircle, ArrowRight } from 'lucide-react'
 import type { Project } from '@/types'
+import { projectImages } from '@/lib/projectImages'
+import ProjectPhotos from '@/components/ProjectPhotos'
 
 const SITE_URL = 'https://reefwoodwork.com'
 
@@ -69,6 +71,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const safeImage = project.image_url?.startsWith('http')
     ? project.image_url
     : 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1200&q=80'
+  const photos = projectImages(project)
 
   const projectWaLink = waLink(`שלום אלי, ראיתי את הפרויקט "${project.title}" באתר ואשמח לקבל הצעת מחיר`)
 
@@ -79,7 +82,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     '@type': 'CreativeWork',
     name: project.title,
     description: project.description || `${project.title}: נגרות חוץ בהתאמה אישית`,
-    image: safeImage,
+    image: photos.length > 1 ? photos : safeImage,
     genre: project.category,
     creator: {
       '@type': 'LocalBusiness',
@@ -170,6 +173,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                   </div>
                 )}
               </div>
+
+              <ProjectPhotos photos={photos} title={project.title} />
 
               <div className="flex items-center gap-3 mb-8">
                 <div className="h-[2px] w-10 bg-gold" />

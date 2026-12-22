@@ -5,6 +5,9 @@ export interface Project {
   material: string
   duration: string
   image_url: string
+  // More photos of the same job (other angles). image_url stays the cover.
+  // Absent until supabase/migrations/20261222_project_extra_images.sql is applied
+  extra_images?: string[]
   category: string
   featured: boolean
   order_index: number

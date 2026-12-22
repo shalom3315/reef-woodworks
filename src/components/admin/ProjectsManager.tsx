@@ -13,6 +13,7 @@ const EMPTY: Omit<Project, 'id' | 'created_at'> = {
   material: '',
   duration: '',
   image_url: '',
+  extra_images: [],
   category: 'ריהוט',
   featured: false,
   order_index: 0,
@@ -72,6 +73,7 @@ export default function ProjectsManager() {
       material: project.material,
       duration: project.duration,
       image_url: project.image_url,
+      extra_images: project.extra_images ?? [],
       category: project.category,
       featured: project.featured,
       order_index: project.order_index,
@@ -321,6 +323,47 @@ export default function ProjectsManager() {
                 <ImageUploader
                   value={form.image_url}
                   onChange={(url) => setForm({ ...form, image_url: url })}
+                  folder="projects"
+                />
+              </Field>
+
+              <Field label="תמונות נוספות מאותו פרויקט (זוויות אחרות)">
+                {(form.extra_images ?? []).length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 mb-2">
+                    {(form.extra_images ?? []).map((url, i) => (
+                      <div key={url} className="relative rounded-lg overflow-hidden border border-charcoal/10 bg-cream" style={{ aspectRatio: '1' }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt={`תמונה נוספת ${i + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          title="הסרה"
+                          onClick={() => setForm({ ...form, extra_images: (form.extra_images ?? []).filter((u) => u !== url) })}
+                          className="absolute top-1 left-1 w-6 h-6 bg-charcoal/70 hover:bg-charcoal rounded-full flex items-center justify-center"
+                        >
+                          <X size={12} className="text-white" />
+                        </button>
+                        <button
+                          type="button"
+                          title="להפוך לתמונה הראשית"
+                          onClick={() => setForm({
+                            ...form,
+                            image_url: url,
+                            extra_images: [
+                              ...(form.image_url ? [form.image_url] : []),
+                              ...(form.extra_images ?? []).filter((u) => u !== url),
+                            ],
+                          })}
+                          className="absolute bottom-1 right-1 bg-charcoal/70 hover:bg-charcoal text-white text-[10px] px-2 py-0.5 rounded-full"
+                        >
+                          לראשית
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <ImageUploader
+                  value=""
+                  onChange={(url) => url && setForm((f) => ({ ...f, extra_images: [...(f.extra_images ?? []), url] }))}
                   folder="projects"
                 />
               </Field>
