@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useDragControls } from 'framer-motion'
 import Image from 'next/image'
 import { X, ChevronRight, ChevronLeft, MessageCircle, ExternalLink, Images, LayoutGrid } from 'lucide-react'
 import Link from 'next/link'
@@ -25,6 +25,37 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
   // null = every photo of the job side by side; a number = that photo enlarged
   const [zoom, setZoom] = useState<number | null>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
+
+  // Swipe-down-to-close must never fight pinch-zoom:
+  // the drag starts only for a single finger on an un-zoomed page,
+  // and a gesture that ever had two fingers never closes the popup.
+  const dragControls = useDragControls()
+  const fingers = useRef(0)
+  const multiTouch = useRef(false)
+  const [pageZoomed, setPageZoomed] = useState(false)
+  useEffect(() => {
+    if (selectedIdx === null) return
+    const vv = window.visualViewport
+    const onScale = () => setPageZoomed((vv?.scale ?? 1) > 1.01)
+    const onUp = () => { fingers.current = Math.max(0, fingers.current - 1) }
+    onScale()
+    vv?.addEventListener('resize', onScale)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    return () => {
+      vv?.removeEventListener('resize', onScale)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      fingers.current = 0
+    }
+  }, [selectedIdx])
+  const onCardPointerDown = (e: React.PointerEvent) => {
+    fingers.current++
+    if (fingers.current > 1) { multiTouch.current = true; return }
+    multiTouch.current = false
+    if ((window.visualViewport?.scale ?? 1) > 1.01) return
+    dragControls.start(e)
+  }
 
   // Several angles -> the card with all of them. One photo -> straight to that photo, large.
   const open = (i: number) => {
@@ -173,7 +204,22 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
               transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
               className="bg-cream rounded-3xl w-full max-w-6xl h-[94dvh] sm:h-[88dvh] flex flex-col overflow-hidden shadow-2xl"
               onClick={(e) => e.stopPropagation()}
+              // Swipe down to close; short drags spring back
+              drag="y"
+              dragControls={dragControls}
+              dragListener={false}
+              onPointerDown={onCardPointerDown}
+              // pinch-zoom stays with the browser; when already zoomed, panning does too
+              style={{ touchAction: pageZoomed ? 'auto' : 'pinch-zoom' }}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.6 }}
+              dragSnapToOrigin
+              onDragEnd={(_, info) => { if (!multiTouch.current && (info.offset.y > 110 || info.velocity.y > 600)) close() }}
             >
+              {/* Grab handle: shows the card can be swiped down */}
+              <div aria-hidden className="flex-shrink-0 flex justify-center pt-2 -mb-1 cursor-grab active:cursor-grabbing">
+                <span className="w-10 h-1.5 rounded-full bg-charcoal/20" />
+              </div>
               {/* Header: what this is + the two actions, always visible */}
               <div className="flex-shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 border-b border-charcoal/10">
                 <div className="flex-1 min-w-0">
@@ -226,6 +272,7 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
                           src={safeUrl(u)}
                           alt={`${selected.title} – תמונה ${k + 1}`}
                           fill
+                          draggable={false}
                           className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                           sizes={n === 1 ? '(max-width: 1200px) 100vw, 1200px' : '(max-width: 640px) 50vw, 400px'}
                           priority={k < 4}
@@ -240,6 +287,7 @@ export default function Gallery({ projects }: { projects?: Project[] }) {
                       src={safeUrl(photos[zoom])}
                       alt={`${selected.title} – תמונה ${zoom + 1} מתוך ${n}`}
                       fill
+                      draggable={false}
                       className="object-contain"
                       sizes="100vw"
                       priority
