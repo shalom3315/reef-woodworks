@@ -98,12 +98,26 @@ export default function ChatWidget() {
     }
   }
 
-  const toggleVoice = () => {
+  const voiceNote = (t: string) => setMessages((m) => [...m, { role: 'assistant', content: t }])
+
+  const toggleVoice = async () => {
     if (listening) { recRef.current?.stop(); return }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const w = window as any
     const Rec = w.SpeechRecognition || w.webkitSpeechRecognition
     if (!Rec || loading) return
+    // Ask for the mic first, so the browser shows a proper permission prompt
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ audio: true })
+        st.getTracks().forEach((t) => t.stop())
+      } catch (err) {
+        const n = (err as DOMException)?.name
+        if (n === 'NotFoundError') voiceNote('לא מצאתי מיקרופון במכשיר. אפשר פשוט לכתוב 🙂')
+        else voiceNote('כדי לדבר צריך לאשר גישה למיקרופון: לוחצים על הסמל שליד כתובת האתר ← מיקרופון ← לאפשר. אפשר גם פשוט לכתוב 🙂')
+        return
+      }
+    }
     const rec = new Rec()
     rec.lang = 'he-IL'
     rec.interimResults = true
@@ -119,9 +133,10 @@ export default function ChatWidget() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     rec.onerror = (e: any) => {
       setListening(false)
-      if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
-        setMessages((m) => [...m, { role: 'assistant', content: 'כדי לדבר צריך לאשר גישה למיקרופון בדפדפן. אפשר גם פשוט לכתוב 🙂' }])
-      }
+      if (e?.error === 'not-allowed') voiceNote('כדי לדבר צריך לאשר גישה למיקרופון: לוחצים על הסמל שליד כתובת האתר ← מיקרופון ← לאפשר. אפשר גם פשוט לכתוב 🙂')
+      else if (e?.error === 'service-not-allowed' || e?.error === 'language-not-supported') voiceNote('הדפדפן הזה לא תומך בהקלטה קולית. אפשר לנסות בכרום, או פשוט לכתוב 🙂')
+      else if (e?.error === 'network') voiceNote('ההקלטה צריכה חיבור לאינטרנט. אפשר לנסות שוב או לכתוב 🙂')
+      else if (e?.error === 'audio-capture') voiceNote('לא מצאתי מיקרופון במכשיר. אפשר פשוט לכתוב 🙂')
     }
     rec.onend = () => {
       setListening(false)
