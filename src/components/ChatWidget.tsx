@@ -1,7 +1,11 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { MessageCircle, X, Send, Loader2 } from 'lucide-react'
+import { MessageCircle, X, Send, Loader2, Mic, Square } from 'lucide-react'
+
+// Web Speech API (Chrome/Android/Safari) — not in the TS DOM lib
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SpeechRec = any
 
 interface Message {
   role: 'user' | 'assistant'
@@ -40,14 +44,25 @@ export default function ChatWidget() {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const [voiceOk, setVoiceOk] = useState(false)
+  const [listening, setListening] = useState(false)
+  const recRef = useRef<SpeechRec>(null)
+  const heardRef = useRef('')
+
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = window as any
+    setVoiceOk(!!(w.SpeechRecognition || w.webkitSpeechRecognition))
+    return () => recRef.current?.abort()
+  }, [])
 
 
   useEffect(() => {
     if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, open])
 
-  const send = async () => {
-    const text = input.trim()
+  const send = async (override?: string) => {
+    const text = (override ?? input).trim()
     if (!text || loading) return
 
     const newMessages: Message[] = [...messages, { role: 'user', content: text }]
@@ -81,6 +96,42 @@ export default function ChatWidget() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const toggleVoice = () => {
+    if (listening) { recRef.current?.stop(); return }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = window as any
+    const Rec = w.SpeechRecognition || w.webkitSpeechRecognition
+    if (!Rec || loading) return
+    const rec = new Rec()
+    rec.lang = 'he-IL'
+    rec.interimResults = true
+    rec.continuous = false
+    heardRef.current = ''
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rec.onresult = (e: any) => {
+      let t = ''
+      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript
+      heardRef.current = t
+      setInput(t)
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rec.onerror = (e: any) => {
+      setListening(false)
+      if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+        setMessages((m) => [...m, { role: 'assistant', content: 'כדי לדבר צריך לאשר גישה למיקרופון בדפדפן. אפשר גם פשוט לכתוב 🙂' }])
+      }
+    }
+    rec.onend = () => {
+      setListening(false)
+      recRef.current = null
+      if (heardRef.current.trim()) send(heardRef.current)
+    }
+    recRef.current = rec
+    setInput('')
+    setListening(true)
+    rec.start()
   }
 
   return (
@@ -136,11 +187,24 @@ export default function ChatWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && send()}
-              placeholder="שאל על סוגי עץ, גימורים..."
-              className="flex-1 bg-cream/60 border border-charcoal/12 rounded-xl px-3 py-2 text-sm text-charcoal placeholder-charcoal/35 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/20"
+              placeholder={listening ? 'מקשיב... דברו עכשיו' : 'שאל על סוגי עץ, גימורים...'}
+              className="flex-1 min-w-0 bg-cream/60 border border-charcoal/12 rounded-xl px-3 py-2 text-sm text-charcoal placeholder-charcoal/35 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/20"
             />
+            {voiceOk && (
+              <button
+                onClick={toggleVoice}
+                disabled={loading}
+                aria-label={listening ? 'עצירת ההקלטה ושליחה' : 'הקלטת הודעה קולית'}
+                aria-pressed={listening}
+                className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 press active:scale-[0.97] disabled:opacity-40 ${
+                  listening ? 'bg-red-600 text-white animate-pulse' : 'bg-cream border border-charcoal/12 text-charcoal hover:border-gold'
+                }`}
+              >
+                {listening ? <Square size={13} fill="currentColor" /> : <Mic size={16} />}
+              </button>
+            )}
             <button
-              onClick={send}
+              onClick={() => send()}
               disabled={!input.trim() || loading}
               aria-label="שליחת הודעה"
               className="w-9 h-9 bg-gold hover:bg-gold-light disabled:opacity-40 rounded-xl flex items-center justify-center flex-shrink-0 press active:scale-[0.97]"
