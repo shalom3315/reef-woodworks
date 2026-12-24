@@ -11,6 +11,7 @@ import SettingsManager from '@/components/admin/SettingsManager'
 import VideosManager from '@/components/admin/VideosManager'
 import FAQManager from '@/components/admin/FAQManager'
 import BotManager from '@/components/admin/BotManager'
+import LeadsManager from '@/components/admin/LeadsManager'
 import type { Testimonial } from '@/types'
 import {
   LayoutGrid,
@@ -23,9 +24,10 @@ import {
   Video,
   HelpCircle,
   Bot,
+  TrendingUp,
 } from 'lucide-react'
 
-type Tab = 'projects' | 'testimonials' | 'settings' | 'videos' | 'faq' | 'bot'
+type Tab = 'projects' | 'testimonials' | 'settings' | 'videos' | 'faq' | 'bot' | 'leads'
 
 interface VideoItem {
   id: string
@@ -38,6 +40,7 @@ interface VideoItem {
 
 const TABS = [
   { id: 'projects' as Tab, label: 'פרויקטים', icon: LayoutGrid },
+  { id: 'leads' as Tab, label: 'לידים', icon: TrendingUp },
   { id: 'videos' as Tab, label: 'סרטונים', icon: Video },
   { id: 'testimonials' as Tab, label: 'המלצות', icon: MessageSquare },
   { id: 'faq' as Tab, label: 'שאלות נפוצות', icon: HelpCircle },
@@ -200,6 +203,7 @@ export default function AdminDashboard() {
           {tab === 'faq' && <FAQManager />}
           {tab === 'bot' && <BotManager />}
           {tab === 'settings' && <SettingsManager />}
+          {tab === 'leads' && <LeadsManager />}
         </main>
       </div>
     </div>

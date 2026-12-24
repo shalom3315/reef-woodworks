@@ -87,7 +87,7 @@ export const SERVICES: Service[] = [
       { question: 'כל כמה זמן צריך לשמן דק?', answer: 'שימון ראשון תוך שנה מההתקנה, ואחר כך בממוצע כל 4–7 שנים. בדיקה פשוטה: אם טיפת מים נספגת בעץ במקום להתגלגל, הגיע הזמן.' },
       { question: 'אפשר לבנות דק על ריצוף קיים?', answer: 'ברוב המקרים כן. בונים שלד שמונח על הריצוף עם שיפוע לניקוז. בפגישה בשטח נבדוק שהריצוף יציב ושהגובה מתאים לדלתות.' },
     ],
-    relatedArticles: ['dek-ipae-bambuk-hashvaa', 'tikun-dek-etz', 'eize-etz-lihuz-madrich'],
+    relatedArticles: ['kama-ole-dek-etz', 'dek-ipae-bambuk-hashvaa', 'tikun-dek-etz', 'eize-etz-lihuz-madrich'],
     waMessage: 'שלום אלי, אני מעוניין בהצעת מחיר לדק עץ',
   },
   {
