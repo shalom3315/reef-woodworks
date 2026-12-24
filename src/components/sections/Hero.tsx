@@ -113,7 +113,7 @@ export default function Hero() {
               style={{ clipPath: 'polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%)' }}
             >
               קבל הצעת מחיר
-            </a>
+            </a>{' '}
             <a
               href="#gallery"
               className="inline-flex items-center gap-2 border border-cream/50 hover:border-gold text-cream hover:text-gold font-heading font-semibold px-8 py-3.5 text-base tracking-wider press active:scale-[0.97]"
@@ -121,7 +121,7 @@ export default function Hero() {
             >
               צפה בגלריה
             </a>
-          </motion.div>
+          </motion.div>{' '}
 
           <motion.div
             initial={{ opacity: 0 }}
@@ -138,8 +138,8 @@ export default function Hero() {
                 {editing
                   ? <EditField fieldKey={stat.key} className="text-gold font-heading text-2xl font-bold text-center" placeholder={stat.val} />
                   : <div className="text-gold font-heading text-xl md:text-2xl font-bold">{stat.val}</div>
-                }
-                <div className="text-cream/50 text-xs mt-0.5">{stat.label}</div>
+                }{' '}
+                <div className="text-cream/50 text-xs mt-0.5">{stat.label}</div>{' '}
               </div>
             ))}
           </motion.div>
