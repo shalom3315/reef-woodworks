@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { MessageCircle, X, Send, Loader2, Mic, Square } from 'lucide-react'
+import { X, Send, Loader2, Mic, Square } from 'lucide-react'
 
 // Web Speech API (Chrome/Android/Safari) — not in the TS DOM lib
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,6 +45,14 @@ export default function ChatWidget() {
   const [loading, setLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const [voiceOk, setVoiceOk] = useState(false)
+  // Eli waving: a still image first, the animation once the page has loaded; still only if motion is reduced
+  const [avatarSrc, setAvatarSrc] = useState('/eli-still.webp')
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const go = () => setAvatarSrc('/eli-wave.webp')
+    if (document.readyState === 'complete') go()
+    else { window.addEventListener('load', go, { once: true }); return () => window.removeEventListener('load', go) }
+  }, [])
   const [listening, setListening] = useState(false)
   const recRef = useRef<SpeechRec>(null)
   const heardRef = useRef('')
@@ -150,18 +158,17 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 float-lift">
+    <div className="fixed bottom-4 right-3 md:bottom-5 md:right-4 z-50 flex flex-col items-end gap-3 float-lift">
       {open && (
         <div className="w-64 md:w-80 bg-white rounded-2xl shadow-2xl border border-charcoal/10 flex flex-col overflow-hidden max-h-[55vh] md:max-h-[70vh]">
           {/* Header */}
           <div className="bg-charcoal px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 bg-gold/20 rounded-full flex items-center justify-center">
-                <span className="text-gold text-sm">🪵</span>
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/eli-head.webp" alt="" className="w-9 h-9 rounded-full bg-gold/20 object-cover" />
               <div>
-                <p className="text-cream text-sm font-semibold">מומחה ריף וודוורקס</p>
-                <p className="text-cream/40 text-xs">AI · עונה מיד</p>
+                <p className="text-cream text-sm font-semibold">שאלו את אלי</p>
+                <p className="text-cream/40 text-xs">העוזר הדיגיטלי (AI) · עונה מיד</p>
               </div>
             </div>
             <button onClick={() => setOpen(false)} aria-label="סגירת הצ׳אט" className="text-cream/40 hover:text-cream transition-colors">
@@ -231,19 +238,34 @@ export default function ChatWidget() {
       )}
 
       {/* Toggle button */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-col items-start gap-1 sm:flex-row-reverse sm:items-end sm:gap-2">
         {!open && (
-          <span className="bg-charcoal/90 text-cream text-xs font-medium px-3 py-1.5 rounded-full shadow-lg whitespace-nowrap" dir="rtl">
-            שאל את ה-ReefBot
+          <span className="inline-block sm:mb-3 bg-charcoal/90 text-cream text-[11px] sm:text-xs font-medium px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full shadow-lg whitespace-nowrap" dir="rtl">
+            שאלו את אלי
           </span>
         )}
         <button
           onClick={() => setOpen(!open)}
-          aria-label={open ? "סגירת הצ׳אט" : "פתיחת צ׳אט עם ReefBot"}
+          aria-label={open ? 'סגירת הצ׳אט' : 'פתיחת צ׳אט: שאלו את אלי'}
           aria-expanded={open}
-          className="w-14 h-14 bg-charcoal hover:bg-charcoal/80 text-cream rounded-full shadow-xl flex items-center justify-center hover:-translate-y-0.5 hover:shadow-2xl press active:scale-[0.97]"
+          className={`relative w-[39px] h-[100px] md:w-[52px] md:h-[134px] origin-bottom flex items-end justify-center transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/50 rounded-2xl ${
+            open ? 'scale-110' : 'scale-100'
+          }`}
         >
-          {open ? <X size={22} /> : <MessageCircle size={22} />}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={avatarSrc}
+            alt=""
+            width={52}
+            height={134}
+            className="w-[39px] h-[100px] md:w-[52px] md:h-[134px] object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)] pointer-events-none select-none"
+            draggable={false}
+          />
+          {open && (
+            <span className="absolute top-0 -left-2 w-7 h-7 rounded-full bg-charcoal text-cream flex items-center justify-center shadow-lg">
+              <X size={15} />
+            </span>
+          )}
         </button>
       </div>
     </div>
