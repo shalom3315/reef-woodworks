@@ -1,5 +1,5 @@
 // Renders the lightweight markup used in articles and service pages:
-// one paragraph per line, **bold**, and pipe tables, in the order they appear.
+// one paragraph per line, **bold**, [internal links](/path), and pipe tables, in the order they appear.
 type Block = { kind: 'p'; text: string } | { kind: 'table'; rows: string[][] }
 
 function parse(body: string): Block[] {
@@ -18,6 +18,18 @@ function parse(body: string): Block[] {
   return blocks
 }
 
+// **bold** and [text](/path). Links are internal only (the path must start with
+// "/"), so article text can point readers to related pages without opening a
+// way to inject outside URLs.
+function inline(text: string): string {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(
+      /\[([^\]]+)\]\((\/[^)\s"'<>]*)\)/g,
+      '<a href="$2" class="text-charcoal underline underline-offset-4 decoration-gold/50 hover:text-gold transition-colors">$1</a>'
+    )
+}
+
 export default function RichBody({ body }: { body: string }) {
   return (
     <div className="text-charcoal/75 leading-relaxed whitespace-pre-line prose-like">
@@ -26,7 +38,7 @@ export default function RichBody({ body }: { body: string }) {
           <p
             key={i}
             className="mb-2"
-            dangerouslySetInnerHTML={{ __html: block.text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }}
+            dangerouslySetInnerHTML={{ __html: inline(block.text) }}
           />
         ) : (
           <div key={i} className="overflow-x-auto my-3">
